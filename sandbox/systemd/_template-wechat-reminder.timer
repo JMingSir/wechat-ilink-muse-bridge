@@ -1,0 +1,10 @@
+[Unit]
+Description=Send WeChat reminder at <YYYY-MM-DD HH:MM> Asia/Shanghai
+
+[Timer]
+OnCalendar=<YYYY-MM-DD HH:MM:SS> Asia/Shanghai
+Persistent=true
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

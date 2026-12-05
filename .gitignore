@@ -10,3 +10,9 @@ rescan_notified
 __pycache__/
 *.pyc
 .venv/
+
+# fork 沙箱适配：代理凭证与提醒标记，绝不提交
+proxy.env
+*.sent
+.reminder-send.lock
+state/

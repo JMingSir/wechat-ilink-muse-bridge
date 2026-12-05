@@ -1,0 +1,9 @@
+[Unit]
+Description=Ensure Muse WeChat bridge is healthy (proxy, health, timers)
+# 部署时把 __ILINK_HOME__ 换成仓库根目录的绝对路径，见 sandbox/README.md。
+
+[Service]
+Type=oneshot
+ExecStart=__ILINK_HOME__/sandbox/ensure.sh
+StandardOutput=journal
+StandardError=journal

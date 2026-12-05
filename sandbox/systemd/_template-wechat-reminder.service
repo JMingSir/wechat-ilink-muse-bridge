@@ -1,0 +1,12 @@
+[Unit]
+Description=WeChat reminder <YYYY-MM-DD HH:MM> CST: <说明>
+After=wechat-bridge-ensure.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=__ILINK_HOME__
+EnvironmentFile=__ILINK_HOME__/data/proxy.env
+ExecStart=__ILINK_HOME__/sandbox/reminders/send-reminder-<YYYYMMDD-HHMM>.sh
+TimeoutStartSec=600
+KillMode=control-group
+UMask=0007

@@ -7,6 +7,8 @@
 
 [中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
 
+> **Fork 说明**：这是 [gfydfhcf/wechat-ilink-muse-bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge) 的 fork（MIT 协议，原作者署名与 LICENSE 保留）。上游文件保持原样，新增只放在 `sandbox/` 里：出口代理凭证管理（本沙箱直连腾讯不通）、虚拟机更换后的存活检查与恢复、定时提醒系统（重试 + 主聊天兜底）、以及实测的送达语义。详见 [`sandbox/README.md`](sandbox/README.md)。同步上游：`git fetch upstream && git merge upstream/main`。
+
 **把 Muse（Meta 的个人 AI 助理）接进微信。**
 
 基于腾讯官方 iLink / ClawBot 协议（`ilinkai.weixin.qq.com`），扫码授权后，
@@ -282,6 +284,23 @@ python3 ilink.py smoke-test [--no-send]                # 端到端冒烟自检
   LLM，自然语言已覆盖同类意图（“状态怎么样”“忘掉上面说的”
   直接说就行）；必须精确执行的动作（订阅/取消订阅/安装更新）
   用精确关键词匹配实现，不走斜杠。
+
+## 送达语义（fork 实测补充）
+
+- **`ret=0` 不等于送达**：2026-11-27 一次 1131 字的回答三次返回
+  ret=0，用户微信只收到服务端代回的“请稍后再试”。**只以用户微信
+  实际所见为准**。
+- **结果不明确不等于没送到**：同一次拆分重发里，返回网络超时的那条
+  反而到了；返回 ret=0 的两条反而没到。不要凭退出码盲目补发。
+- **ret -2 明确拒绝**：2026-12-04 18:25–22:29，服务端持续拒绝发送
+  （`{"ok": false, "ret": -2, "errmsg": "prepare failed"}`），22:30
+  用户从微信发来一条消息后恢复。最可能的原因是会话过期——此前最后
+  一条收到微信消息是 11 月 30 日，隔了约 4 天，是第一次这么长的间隔。
+  **这只是推断**：约 4 小时的服务端故障恰好在 22:30 结束也不能完全排除。
+  能做的：提醒当天保持微信互动、重试、主聊天兜底。详见
+  [`sandbox/README.md`](sandbox/README.md)。
+- 上游的回执确认（`delivery_pending.json`，120 秒内没回显报
+  `no_echo`）能部分发现静默丢消息，但**不能替代用户实际确认**。
 
 ## 事故手记：分身有天半夜发了句 --key
 
