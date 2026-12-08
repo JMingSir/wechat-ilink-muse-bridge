@@ -35,6 +35,10 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now wechat-bridge-ensure.timer
 ```
 
+第 3 步只装了 systemd 定时器，它自己也在 `/etc` 里，虚拟机更换时
+会被一起清掉（见下节）。所以还要再加一个**不在 `/etc` 里的调度器**
+定期跑 `ensure.sh` 兜底，本部署用 Muse 定时任务每 5 分钟跑一次。
+
 ## 出口代理
 
 本沙箱直连 `ilinkai.weixin.qq.com` 会被拦截
@@ -75,6 +79,28 @@ sudo systemctl enable --now wechat-bridge-ensure.timer
 自托管部署走仓库自带的 `docker-compose.yml` / `daemon.py`，不在
 `ensure.sh` 的管辖范围。
 
+### 注意：ensure 定时器恢复不了自己
+
+`ensure.sh` 平时由 `/etc` 下的 `wechat-bridge-ensure.timer`（每 5 分钟）
+驱动，但这个定时器自己也在 `/etc` 里。虚拟机更换清空 `/etc` 时，
+它自己也被清掉——恢复者本身没了，就没人再来跑 `ensure.sh`。
+2026-12-08 早上就发生过一次：05:39 换虚拟机后 ensure 定时器消失，
+直到当天下午手动跑了一次 `ensure.sh` 才回来。期间消息收发不受影响
+（轮询是 hook 驱动的，住在 home 目录里），但新设的提醒定时器若在
+下一次更换前没被恢复，就会丢。
+
+所以不要只依赖 systemd 定时器：再加一个**在 `/etc` 之外的调度器**
+定期跑同一份 `ensure.sh`。本部署用 Muse 定时任务（存在运行时里，
+换虚拟机也不丢），每 5 分钟跑一次：
+
+```bash
+bash sandbox/ensure.sh   # 退出码 0 = 健康或已恢复，保持安静
+```
+
+退出码 2（代理新旧凭证均不通）或 3（未登录）时再通知用户；
+退出码 1（恢复后仍不健康）如实汇报。其它调度器（cron、systemd
+用户级定时器等）只要不在 `/etc` 里、虚拟机更换后还在，都可以。
+
 ## 定时提醒
 
 每条提醒三件套（规范来自 2026-12-04 一次提醒两次发送失败后的改进）：
@@ -100,7 +126,7 @@ sudo systemctl enable --now wechat-bridge-ensure.timer
   `ilink.py send <owner> ""`（空 context_token，即不带 token 发）。
 - 重试：只对两类情况重试，最多 3 次，间隔 90 秒，每次重试前重查标记：
   (a) 服务端明确拒绝——输出里有 `SEND_FAILED` / `PROACTIVE_FAILED`
-  且含 `'ret':`（如 ret -2 prepare failed）；(b) `TOKEN_STALE`
+  且含 `ret:`（如 ret -2 prepare failed）；(b) `TOKEN_STALE`
   （-14 退避窗口内，token 可能自愈，上游也要求当作暂态、稍后重试）。
   以下绝不重试：`SEND_ERROR`（网络异常，上游已在内部用同一
   client_id 重试过一次，结果不明确）、`LEDGER_WRITE_FAILED`
