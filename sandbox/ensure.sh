@@ -94,7 +94,17 @@ for timer in "$SYSTEMD_DIR"/wechat-reminder-*.timer; do
   stamp="${stamp%.timer}"
   oncal="$(grep -m1 '^OnCalendar=' "$timer" | cut -d= -f2-)"
   [ -n "$oncal" ] || continue
+  # OnCalendar 末尾可能带时区名（如 "2026-12-08 19:30:00 Asia/Shanghai"），
+  # date -d 解析不了这种形式，会失败并返回 0，导致未来提醒被误判为过期
+  # 而跳过恢复（2026-12-08 实测）。先原样试，失败则拆出时区名用 TZ 重试。
   target_epoch=$(date -d "$oncal" +%s 2>/dev/null || echo 0)
+  if [ "$target_epoch" -eq 0 ]; then
+    oncal_tz="${oncal##* }"
+    oncal_dt="${oncal% *}"
+    case "$oncal_tz" in
+      */*) target_epoch=$(TZ="$oncal_tz" date -d "$oncal_dt" +%s 2>/dev/null || echo 0) ;;
+    esac
+  fi
   if [ "$target_epoch" -le "$now_epoch" ]; then
     continue  # 已过期，绝不恢复
   fi
